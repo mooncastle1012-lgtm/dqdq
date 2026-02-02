@@ -1,0 +1,1658 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#111111" />
+  <title>ミニDQ風：コマンドRPG</title>
+
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <style>
+    :root {
+      --bg:#0f0f10; --card:#171718; --card2:#1c1c1d; --line:#2b2b2d;
+      --text:#f2f2f2; --muted:#b8b8b8; --btn:#242426; --btn2:#2d2d30;
+      --good:#4ade80; --warn:#fbbf24; --bad:#f87171; --radius:16px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;background:var(--bg);color:var(--text);
+      font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+      -webkit-font-smoothing:antialiased;
+    }
+    .wrap{max-width:900px;margin:0 auto;padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+    .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:10px}
+    .title{font-weight:900;font-size:18px;letter-spacing:.2px}
+    .sub{color:var(--muted);font-size:12px}
+    .grid{display:grid;grid-template-columns:1fr;gap:10px}
+    @media (min-width:720px){.grid{grid-template-columns:1fr 1fr}}
+    .card{
+      background:linear-gradient(180deg,var(--card),var(--card2));
+      border:1px solid var(--line); border-radius:var(--radius);
+      padding:12px; box-shadow:0 10px 30px rgba(0,0,0,.25);
+    }
+    .card h2{margin:0 0 6px;font-size:15px}
+    .pill{
+      display:inline-flex;align-items:center;gap:6px;
+      padding:3px 10px;border-radius:999px;background:#202022;border:1px solid #333;
+      font-size:12px;color:var(--muted);
+    }
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .kv{font-size:13px;color:var(--muted);line-height:1.5}
+    .bar{height:10px;background:#2a2a2c;border-radius:999px;overflow:hidden;margin-top:8px}
+    .bar > div{height:10px;width:50%;background:var(--good)}
+    .cmds{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    @media (min-width:720px){.cmds{grid-template-columns:repeat(5,1fr)}}
+    button{
+      border:1px solid #3a3a3d; background:var(--btn); color:var(--text);
+      padding:14px 12px; border-radius:14px; font-size:16px; font-weight:900;
+      cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+    }
+    button:active{transform:translateY(1px);background:var(--btn2)}
+    button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+    .mini{font-size:12px;color:var(--muted)}
+    .log{
+      white-space:pre-wrap;line-height:1.55;font-size:14px;
+      min-height:180px;max-height:38vh;overflow:auto;padding:10px;
+      border-radius:14px;border:1px solid var(--line);background:#121213;
+    }
+    .footer{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:10px}
+    input{
+      width:190px;padding:10px 12px;border-radius:14px;border:1px solid #3a3a3d;
+      background:#101011;color:var(--text);font-size:14px;
+    }
+    .btnsmall{padding:10px 12px;font-size:14px;font-weight:900}
+
+    /* Spell Modal */
+    .modalBack{
+      position:fixed;inset:0;background:rgba(0,0,0,.55);
+      display:none;align-items:flex-end;justify-content:center;
+      padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom));
+    }
+    .modal{
+      width:min(760px,100%);
+      background:linear-gradient(180deg,var(--card),var(--card2));
+      border:1px solid var(--line); border-radius:18px;
+      padding:12px; box-shadow:0 20px 60px rgba(0,0,0,.4);
+    }
+    .modalHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+    .modalTitle{font-weight:900}
+    .spellGrid{display:grid;grid-template-columns:1fr;gap:10px}
+    @media (min-width:520px){.spellGrid{grid-template-columns:1fr 1fr 1fr}}
+    .spellBtn{
+      text-align:left; line-height:1.25;
+      display:flex; flex-direction:column; gap:6px;
+    }
+    .spellName{font-size:16px;font-weight:900}
+    .spellMeta{font-size:12px;color:var(--muted)}
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <div class="title">ミニDQ風：コマンドRPG</div>
+        <div class="sub">敵追加＋呪文＋SE＋職業（名前の数字合計）＋とくぎ</div>
+      </div>
+      <div class="row">
+        <span class="pill">討伐 <b id="kills">0</b></span>
+        <span class="pill"><b id="gold">0</b> G</span>
+        <button class="btnsmall" id="seToggleBtn" aria-label="SE切り替え">SE: ON</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>
+          勇者
+          <span class="pill" id="lvPill">Lv 1</span>
+          <span class="pill" id="jobPill">職業: ゆうしゃ</span>
+        </h2>
+
+        <div class="kv" id="pStats"></div>
+        <div class="bar"><div id="pBar"></div></div>
+        <div class="mini" id="pHPText"></div>
+
+        <div class="footer">
+          <div class="row">
+            <input id="nameInput" placeholder="例：たろう123（数字で職業決定）" />
+            <button class="btnsmall" id="renameBtn">名前変更</button>
+          </div>
+          <div class="row">
+            <button class="btnsmall" id="saveBtn">セーブ</button>
+            <button class="btnsmall" id="loadBtn">ロード</button>
+            <button class="btnsmall" id="resetBtn">最初から</button>
+          </div>
+        </div>
+
+        <div class="mini" style="margin-top:8px;">
+          職業決定：名前に含まれる数字の合計（例：123→6）→ 合計%4で決定<br>
+          0=せんし / 1=そうりょ / 2=ゆうしゃ / 3=バトルマスター
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span id="eName">スライム</span> <span class="pill" id="ePill">出現！</span></h2>
+        <div class="kv" id="eStats"></div>
+        <div class="bar"><div id="eBar"></div></div>
+        <div class="mini" id="eHPText"></div>
+
+        <div style="margin-top:12px;">
+          <div class="cmds">
+            <button id="attackBtn">たたかう</button>
+            <button id="spellBtn">じゅもん</button>
+            <button id="skillBtn">とくぎ</button>
+            <button id="guardBtn">ぼうぎょ</button>
+            <button id="runBtn">にげる</button>
+          </div>
+          <div class="mini" style="margin-top:8px;">
+            呪文：ホイミ(MP4)/メラ(MP3)/ヒャド(MP4)<br>
+            とくぎ：職業ごとに変化（下のログに説明が出ます）
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:10px;">
+      <h2>バトルログ</h2>
+      <div class="log" id="log"></div>
+      <div class="mini" style="margin-top:8px;">
+        ※Safari共有→「ホーム画面に追加」で“アプリっぽく”起動できます
+      </div>
+    </div>
+  </div>
+
+  <!-- Spell modal -->
+  <div class="modalBack" id="modalBack" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modalHead">
+        <div class="modalTitle">じゅもんを えらんでください</div>
+        <button class="btnsmall" id="modalCloseBtn">とじる</button>
+      </div>
+      <div class="spellGrid">
+        <button class="spellBtn" id="castHoimi">
+          <div class="spellName">ホイミ</div>
+          <div class="spellMeta">MP 4　HPを回復</div>
+        </button>
+        <button class="spellBtn" id="castMera">
+          <div class="spellName">メラ</div>
+          <div class="spellMeta">MP 3　小さな炎で攻撃</div>
+        </button>
+        <button class="spellBtn" id="castHyado">
+          <div class="spellName">ヒャド</div>
+          <div class="spellMeta">MP 4　氷で攻撃</div>
+        </button>
+      </div>
+      <div class="mini" style="margin-top:10px;">
+        MPが足りない場合は失敗します（行動は消費されます）
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+  // -----------------------
+  // SE (Web Audio) - 外部ファイル不要の「ピコ音」
+  // -----------------------
+  const SE = {
+    enabled: true,
+    ctx: null,
+    ensureCtx() {
+      if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (this.ctx.state === "suspended") this.ctx.resume().catch(()=>{});
+    },
+    beep(freq=440, durMs=90, type="square", gain=0.06) {
+      if (!this.enabled) return;
+      this.ensureCtx();
+      const ctx = this.ctx;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type;
+      o.frequency.value = freq;
+      g.gain.value = 0.0001;
+      o.connect(g).connect(ctx.destination);
+
+      const t0 = ctx.currentTime;
+      const t1 = t0 + durMs/1000;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t1);
+      o.start(t0);
+      o.stop(t1 + 0.02);
+    },
+    seq(notes) {
+      if (!this.enabled) return;
+      let delay = 0;
+      for (const n of notes) {
+        setTimeout(() => this.beep(n.f, n.d, n.t, n.g), delay);
+        delay += n.d + 10;
+      }
+    },
+    attack(){ this.seq([{f:520,d:70,t:"square",g:0.05},{f:360,d:90,t:"square",g:0.05}]); },
+    skill(){ this.seq([{f:620,d:70,t:"square",g:0.05},{f:520,d:90,t:"square",g:0.05}]); },
+    spellFire(){ this.seq([{f:660,d:60,t:"sawtooth",g:0.05},{f:740,d:80,t:"sawtooth",g:0.05}]); },
+    spellIce(){ this.seq([{f:880,d:70,t:"triangle",g:0.05},{f:620,d:110,t:"triangle",g:0.05}]); },
+    spellLightning(){ this.seq([{f:990,d:60,t:"sawtooth",g:0.05},{f:740,d:60,t:"sawtooth",g:0.05},{f:1100,d:90,t:"sawtooth",g:0.06}]); },
+    heal(){ this.seq([{f:520,d:80,t:"triangle",g:0.05},{f:660,d:80,t:"triangle",g:0.05},{f:820,d:120,t:"triangle",g:0.05}]); },
+    hit(){ this.beep(220, 80, "square", 0.06); },
+    win(){ this.seq([{f:523,d:90,t:"triangle",g:0.05},{f:659,d:90,t:"triangle",g:0.05},{f:784,d:140,t:"triangle",g:0.06}]); },
+    levelup(){ this.seq([{f:392,d:90,t:"triangle",g:0.05},{f:523,d:90,t:"triangle",g:0.05},{f:659,d:90,t:"triangle",g:0.06},{f:784,d:160,t:"triangle",g:0.06}]); },
+    error(){ this.seq([{f:220,d:90,t:"square",g:0.05},{f:180,d:120,t:"square",g:0.05}]); },
+  };
+
+  // -----------------------
+  // Save
+  // -----------------------
+  const KEY = "mini_dq_save_v3";
+
+  // -----------------------
+  // Job system
+  // -----------------------
+  const JOBS = [
+    { id:"senshi",  name:"せんし",         skillName:"はやぶさぎり", desc:"2回ダメージ", mp:0 },
+    { id:"souryo",  name:"そうりょ",       skillName:"リホイミ",     desc:"5ターンHP2割回復", mp:6 },
+    { id:"yuusha",  name:"ゆうしゃ",       skillName:"デイン",       desc:"魔法大ダメージ", mp:8 },
+    { id:"bmaster", name:"バトルマスター", skillName:"ばくれつけん", desc:"3回こうげき", mp:0 },
+  ];
+
+  function digitSumFromName(name) {
+    const digits = (name.match(/\d/g) || []).map(d => Number(d));
+    return digits.reduce((a,b)=>a+b, 0);
+  }
+
+  function resolveJob(name) {
+    const sum = digitSumFromName(name);
+    const idx = ((sum % 4) + 4) % 4;
+    return { job: JOBS[idx], sum };
+  }
+
+  // -----------------------
+  // State
+  // -----------------------
+  const state = {
+    locked: false,
+    player: {
+      name: "ゆうしゃ",
+      lv: 1,
+      maxHp: 30,
+      hp: 30,
+      maxMp: 10,
+      mp: 10,
+      atk: 8,
+      def: 4,
+      guarding: false,
+      exp: 0,
+      nextExp: 15,
+      kills: 0,
+      gold: 0,
+
+      // 状態異常/効果
+      regenTurns: 0,     // リホイミ残りターン
+    },
+    enemy: null,
+    job: JOBS[2], // default ゆうしゃ
+    jobDigitSum: 0,
+  };
+
+  // -----------------------
+  // UI helpers
+  // -----------------------
+  function log(msg) {
+    const el = $("log");
+    el.textContent += msg + "\n";
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function setBar(el, cur, max) {
+    const pct = Math.max(0, Math.min(100, (cur / max) * 100));
+    el.style.width = pct + "%";
+    el.style.background = pct > 50 ? "var(--good)" : (pct > 20 ? "var(--warn)" : "var(--bad)");
+  }
+
+  function updateUI() {
+    const p = state.player, e = state.enemy;
+    $("lvPill").textContent = `Lv ${p.lv}`;
+    $("jobPill").textContent = `職業: ${state.job.name}`;
+
+    const regenTxt = p.regenTurns > 0 ? ` / リホイミ:${p.regenTurns}T` : "";
+    $("pStats").textContent =
+      `${p.name}  HP:${p.hp}/${p.maxHp}  MP:${p.mp}/${p.maxMp}  攻:${p.atk}  守:${p.def}` +
+      `  EXP:${p.exp}/${p.nextExp}${regenTxt}`;
+
+    setBar($("pBar"), p.hp, p.maxHp);
+    $("pHPText").textContent = `${p.hp} / ${p.maxHp}`;
+
+    $("kills").textContent = p.kills;
+    $("gold").textContent = p.gold;
+
+    $("eName").textContent = e.name;
+    $("eStats").textContent = `Lv ${e.lv}  攻:${e.atk}  守:${e.def}  EXP:${e.exp}`;
+    setBar($("eBar"), e.hp, e.maxHp);
+    $("eHPText").textContent = `${e.hp} / ${e.maxHp}`;
+
+    const canAct = !state.locked && p.hp > 0 && e.hp > 0;
+    $("attackBtn").disabled = !canAct;
+    $("spellBtn").disabled  = !canAct;
+    $("skillBtn").disabled  = !canAct;
+    $("guardBtn").disabled  = !canAct;
+    $("runBtn").disabled    = !canAct;
+
+    $("seToggleBtn").textContent = `SE: ${SE.enabled ? "ON" : "OFF"}`;
+  }
+
+  function calcDamage(atk, def) {
+    const raw = atk - Math.floor(def / 2);
+    return Math.max(1, raw + randInt(-1, 2));
+  }
+
+  // -----------------------
+  // Enemy DB + encounter
+  // -----------------------
+  function makeEnemy(kind, tier) {
+    if (kind === "slime") {
+      const hp = 12 + tier * 3;
+      return { name:"スライム", lv:1+tier, maxHp:hp, hp:hp, atk:4+tier, def:1+Math.floor(tier/2), exp:6+tier*2, gold:3+tier };
+    }
+    if (kind === "dracky") {
+      const hp = 10 + tier * 3;
+      return { name:"ドラキー", lv:1+tier, maxHp:hp, hp:hp, atk:5+tier, def:1+Math.floor(tier/2), exp:7+tier*2, gold:4+tier };
+    }
+    const hp = 14 + tier * 4;
+    return { name:"ゴースト", lv:1+tier, maxHp:hp, hp:hp, atk:6+tier, def:2+Math.floor(tier/2), exp:9+tier*3, gold:6+tier };
+  }
+
+  function chooseEncounter(tier) {
+    const wSlime  = Math.max(50, 70 - tier * 5);
+    const wDracky = Math.min(35, 20 + tier * 3);
+    const wGhost  = Math.min(25, 10 + tier * 2);
+    const total = wSlime + wDracky + wGhost;
+    let r = randInt(1, total);
+    if ((r -= wSlime) <= 0) return "slime";
+    if ((r -= wDracky) <= 0) return "dracky";
+    return "ghost";
+  }
+
+  function spawnEnemy() {
+    const tier = Math.floor(state.player.kills / 5);
+    const kind = chooseEncounter(tier);
+    state.enemy = makeEnemy(kind, tier);
+    log(`\n${state.enemy.name}が あらわれた！`);
+    updateUI();
+  }
+
+  const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+  // -----------------------
+  // Status effects
+  // -----------------------
+  function applyRegenEndOfRound() {
+    const p = state.player;
+    if (p.regenTurns > 0 && p.hp > 0) {
+      const heal = Math.ceil(p.maxHp * 0.2); // 2割
+      const before = p.hp;
+      p.hp = Math.min(p.maxHp, p.hp + heal);
+      const actual = p.hp - before;
+      log(`${p.name}は リホイミのこうかで HPが ${actual} かいふくした！`);
+      SE.heal();
+      p.regenTurns -= 1;
+      if (p.regenTurns <= 0) {
+        p.regenTurns = 0;
+        log(`${p.name}の リホイミのこうかが きえた。`);
+      }
+    }
+  }
+
+  // -----------------------
+  // Turn system
+  // -----------------------
+  async function doTurn(playerAct) {
+    if (state.locked) return;
+    const p = state.player, e = state.enemy;
+    if (p.hp <= 0 || e.hp <= 0) return;
+
+    state.locked = true;
+    updateUI();
+
+    // そのターンの防御
+    p.guarding = false;
+
+    await playerAct();
+
+    if (e.hp <= 0) {
+      winEnemy();
+      state.locked = false;
+      updateUI();
+      return;
+    }
+
+    await sleep(260);
+    enemyAct();
+
+    // ラウンド終了時効果（敵の後に回復＝“そのターンの最後”っぽい）
+    applyRegenEndOfRound();
+
+    if (p.hp <= 0) {
+      p.hp = 0;
+      log(`\n${p.name}は たおれた…`);
+      log(`（「最初から」で再挑戦！）`);
+      SE.error();
+    }
+
+    state.locked = false;
+    updateUI();
+  }
+
+  function enemyAct() {
+    const p = state.player, e = state.enemy;
+    let dmg = calcDamage(e.atk, p.def);
+    if (p.guarding) dmg = Math.max(1, Math.floor(dmg * 0.5));
+    p.hp = Math.max(0, p.hp - dmg);
+
+    if (p.guarding) {
+      log(`${e.name}の こうげき！ ${p.name}は みをまもっている！ ${dmg} のダメージ！`);
+    } else {
+      log(`${e.name}の こうげき！ ${p.name}に ${dmg} のダメージ！`);
+    }
+    SE.hit();
+  }
+
+  function winEnemy() {
+    const p = state.player, e = state.enemy;
+    e.hp = 0;
+
+    p.kills += 1;
+    p.gold += e.gold;
+    p.exp += e.exp;
+
+    log(`\n${e.name}を たおした！`);
+    log(`${e.exp} のけいけんち と ${e.gold}G を てにいれた！`);
+    SE.win();
+
+    while (p.exp >= p.nextExp) {
+      p.exp -= p.nextExp;
+      p.lv += 1;
+      p.nextExp = Math.floor(p.nextExp * 1.25 + 5);
+
+      p.maxHp += randInt(3, 6);
+      p.atk   += randInt(1, 2);
+      p.def   += randInt(1, 2);
+      p.maxMp += randInt(1, 2);
+
+      p.hp = p.maxHp;
+      p.mp = p.maxMp;
+
+      log(`\n${p.name}は レベルが あがった！ Lv ${p.lv}`);
+      log(`HPが ${p.maxHp} に、MPが ${p.maxMp} になった！`);
+      SE.levelup();
+    }
+
+    spawnEnemy();
+  }
+
+  // -----------------------
+  // Commands
+  // -----------------------
+  async function attack() {
+    await doTurn(async () => {
+      const p = state.player, e = state.enemy;
+      const dmg = calcDamage(p.atk, e.def);
+      e.hp = Math.max(0, e.hp - dmg);
+      log(`${p.name}の こうげき！ ${e.name}に ${dmg} のダメージ！`);
+      SE.attack();
+      await sleep(140);
+      updateUI();
+    });
+  }
+
+  // ---- Spells
+  async function castHoimi() {
+    await doTurn(async () => {
+      const p = state.player;
+      const cost = 4;
+      if (p.mp < cost) {
+        log(`${p.name}は ホイミを となえようとした！ しかし MPがたりない！`);
+        SE.error();
+        await sleep(140);
+        return;
+      }
+      p.mp -= cost;
+
+      const heal = randInt(10, 16) + Math.floor(p.lv / 2);
+      const before = p.hp;
+      p.hp = Math.min(p.maxHp, p.hp + heal);
+      const actual = p.hp - before;
+
+      log(`${p.name}は ホイミをとなえた！ HPが ${actual} かいふくした！`);
+      SE.heal();
+      await sleep(140);
+      updateUI();
+    });
+  }
+
+  async function castMera() {
+    await doTurn(async () => {
+      const p = state.player, e = state.enemy;
+      const cost = 3;
+      if (p.mp < cost) {
+        log(`${p.name}は メラを となえようとした！ しかし MPがたりない！`);
+        SE.error();
+        await sleep(140);
+        return;
+      }
+      p.mp -= cost;
+
+      const dmg = randInt(7, 12) + Math.floor(p.lv / 2);
+      e.hp = Math.max(0, e.hp - dmg);
+      log(`${p.name}は メラをとなえた！ ${e.name}に ${dmg} のダメージ！`);
+      SE.spellFire();
+      await sleep(140);
+      updateUI();
+    });
+  }
+
+  async function castHyado() {
+    await doTurn(async () => {
+      const p = state.player, e = state.enemy;
+      const cost = 4;
+      if (p.mp < cost) {
+        log(`${p.name}は ヒャドを となえようとした！ しかし MPがたりない！`);
+        SE.error();
+        await sleep(140);
+        return;
+      }
+      p.mp -= cost;
+
+      const dmg = randInt(9, 14) + Math.floor(p.lv / 3);
+      e.hp = Math.max(0, e.hp - dmg);
+      log(`${p.name}は ヒャドをとなえた！ ${e.name}に ${dmg} のダメージ！`);
+      SE.spellIce();
+      await sleep(140);
+      updateUI();
+    });
+  }
+
+  // ---- Guard / Run
+  async function guard() {
+    await doTurn(async () => {
+      state.player.guarding = true;
+      log(`${state.player.name}は みをまもっている…`);
+      await sleep(120);
+      updateUI();
+    });
+  }
+
+  async function run() {
+    await doTurn(async () => {
+      const p = state.player;
+      const chance = 0.45 + (p.lv * 0.03);
+      if (Math.random() < chance) {
+        log(`${p.name}は うまく にげきれた！`);
+        await sleep(120);
+        spawnEnemy();
+      } else {
+        log(`${p.name}は にげだした！ しかし まわりこまれてしまった！`);
+        SE.error();
+        await sleep(140);
+      }
+      updateUI();
+    });
+  }
+
+  // -----------------------
+  // Job skill (Special action)
+  // -----------------------
+  function jobSkillLabel() {
+    return `${state.job.skillName}（${state.job.desc}${state.job.mp ? ` / MP${state.job.mp}` : ""}）`;
+  }
+
+  async function useSkill() {
+    const job = state.job;
+    if (job.id === "senshi") return hayabusaGiri();
+    if (job.id === "souryo") return rihoimi();
+    if (job.id === "yuusha") return dein();
+    return bakuretsuken();
+  }
+
+  async function hayabusaGiri() {
+    await doTurn(async () => {
+      const p = state.player, e = state.enemy;
+      log(`${p.name}は ${state.job.skillName} を はなった！`);
+      SE.skill();
+
+      const hit1 = calcDamage(p.atk, e.def);
+      e.hp = Math.max(0, e.hp - hit1);
+      log(`${e.name}に ${hit1} のダメージ！`);
+      await sleep(120);
+
+      if (e.hp > 0) {
+        const hit2 = calcDamage(p.atk, e.def);
+        e.hp = Math.max(0, e.hp - hit2);
+        log(`${e.name}に ${hit2} のダメージ！`);
+        await sleep(120);
+      }
+      updateUI();
+    });
+  }
+
+  async function bakuretsuken() {
+    await doTurn(async () => {
+      const p = state.player, e = state.enemy;
+      log(`${p.name}は ${state.job.skillName} を くりだした！`);
+      SE.skill();
+
+      for (let i=1; i<=3; i++) {
+        const hit = calcDamage(p.atk, e.def);
+        e.hp = Math.max(0, e.hp - hit);
+        log(`${i}だんめ！ ${e.name}に ${hit} のダメージ！`);
+        await sleep(110);
+        if (e.hp <= 0) break;
+      }
+      updateUI();
+    });
+  }
+
+  async function rihoimi() {
+    await doTurn(async () => {
+      const p = state.player;
+      const cost = state.job.mp; // 6
+      if (p.mp < cost) {
+        log(`${p.name}は ${state.job.skillName} を となえようとした！ しかし MPがたりない！`);
+        SE.error();
+        await sleep(140);
+        return;
+      }
+      p.mp -= cost;
+      p.regenTurns = 5;
+      log(`${p.name}は ${state.job.skillName} をとなえた！ 5ターンのあいだ HPが かいふくする！`);
+      SE.heal();
+      await sleep(140);
+      updateUI();
+    });
+  }
+
+  async function dein() {
+    await doTurn(async () => {
+      const p = state.player, e = state.enemy;
+      const cost = state.job.mp; // 8
+      if (p.mp < cost) {
+        log(`${p.name}は ${state.job.skillName} を となえようとした！ しかし MPがたりない！`);
+        SE.error();
+        await sleep(140);
+        return;
+      }
+      p.mp -= cost;
+
+      const dmg = randInt(18, 26) + Math.floor(p.lv * 0.8);
+      e.hp = Math.max(0, e.hp - dmg);
+      log(`${p.name}は ${state.job.skillName} をとなえた！ ${e.name}に ${dmg} のダメージ！`);
+      SE.spellLightning();
+      await sleep(150);
+      updateUI();
+    });
+  }
+
+  // -----------------------
+  // Job update by name
+  // -----------------------
+  function updateJobFromName() {
+    const r = resolveJob(state.player.name);
+    state.job = r.job;
+    state.jobDigitSum = r.sum;
+
+    log(`\n${state.player.name}の 名前の数字合計は ${r.sum}。`);
+    log(`職業は「${state.job.name}」になった！ とくぎ：${jobSkillLabel()}`);
+    updateUI();
+  }
+
+  // -----------------------
+  // Modal (Spell select)
+  // -----------------------
+  function openModal() { $("modalBack").style.display = "flex"; }
+  function closeModal() { $("modalBack").style.display = "none"; }
+
+  // -----------------------
+  // Save / Load / Reset
+  // -----------------------
+  function save() {
+    const data = {
+      player: state.player,
+      enemy: state.enemy,
+      seEnabled: SE.enabled
+    };
+    localStorage.setItem(KEY, JSON.stringify(data));
+    log("\nセーブしました。");
+  }
+
+  function load() {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) { log("\nセーブデータがありません。"); return; }
+    try {
+      const data = JSON.parse(raw);
+      if (data?.player && data?.enemy) {
+        state.player = { ...state.player, ...data.player };
+        state.enemy  = { ...state.enemy,  ...data.enemy };
+        if (typeof data.seEnabled === "boolean") SE.enabled = data.seEnabled;
+
+        log("\nロードしました。");
+        updateJobFromName(); // 名前から職業を復元
+        updateUI();
+      } else {
+        log("\nセーブデータが壊れているか、形式が違います。");
+      }
+    } catch {
+      log("\nロードに失敗しました。");
+    }
+  }
+
+  function reset() {
+    localStorage.removeItem(KEY);
+    state.locked = false;
+    state.player = {
+      name: "ゆうしゃ",
+      lv: 1,
+      maxHp: 30,
+      hp: 30,
+      maxMp: 10,
+      mp: 10,
+      atk: 8,
+      def: 4,
+      guarding: false,
+      exp: 0,
+      nextExp: 15,
+      kills: 0,
+      gold: 0,
+      regenTurns: 0,
+    };
+    $("log").textContent = "";
+    log("コマンド？");
+    spawnEnemy();
+    updateJobFromName();
+    updateUI();
+  }
+
+  // -----------------------
+  // Wire up
+  // -----------------------
+  $("attackBtn").addEventListener("click", () => { SE.ensureCtx(); attack(); });
+  $("guardBtn").addEventListener("click", () => { SE.ensureCtx(); guard(); });
+  $("runBtn").addEventListener("click", () => { SE.ensureCtx(); run(); });
+
+  $("spellBtn").addEventListener("click", () => { SE.ensureCtx(); openModal(); });
+  $("skillBtn").addEventListener("click", () => { SE.ensureCtx(); useSkill(); });
+
+  $("modalCloseBtn").addEventListener("click", closeModal);
+  $("modalBack").addEventListener("click", (e) => { if (e.target === $("modalBack")) closeModal(); });
+
+  $("castHoimi").addEventListener("click", async () => { closeModal(); SE.ensureCtx(); await castHoimi(); });
+  $("castMera").addEventListener("click", async () => { closeModal(); SE.ensureCtx(); await castMera(); });
+  $("castHyado").addEventListener("click", async () => { closeModal(); SE.ensureCtx(); await castHyado(); });
+
+  $("saveBtn").addEventListener("click", save);
+  $("loadBtn").addEventListener("click", load);
+  $("resetBtn").addEventListener("click", reset);
+
+  $("renameBtn").addEventListener("click", () => {
+    const v = $("nameInput").value.trim();
+    if (!v) return;
+    state.player.name = v.slice(0, 16);
+    log(`\n${state.player.name}は なのりを あげた！`);
+    updateJobFromName();
+  });
+
+  $("seToggleBtn").addEventListener("click", () => {
+    SE.enabled = !SE.enabled;
+    log(`\nSEを ${SE.enabled ? "ON" : "OFF"} にしました。`);
+    updateUI();
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const data = JSON.parse(raw);
+        data.seEnabled = SE.enabled;
+        localStorage.setItem(KEY, JSON.stringify(data));
+      }
+    } catch {}
+  });
+
+  // init
+  log("（敵：スライム/ドラキー/ゴースト　呪文：ホイミ/メラ/ヒャド）");
+  spawnEnemy();
+  updateJobFromName();
+  updateUI();
+})();
+</script>
+</body>
+</html>
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#111111" />
+  <title>ミニDQ風：コマンドRPG</title>
+
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <style>
+    :root {
+      --bg:#0f0f10; --card:#171718; --card2:#1c1c1d; --line:#2b2b2d;
+      --text:#f2f2f2; --muted:#b8b8b8; --btn:#242426; --btn2:#2d2d30;
+      --good:#4ade80; --warn:#fbbf24; --bad:#f87171; --radius:16px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;background:var(--bg);color:var(--text);
+      font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+      -webkit-font-smoothing:antialiased;
+    }
+    .wrap{max-width:900px;margin:0 auto;padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+    .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:10px}
+    .title{font-weight:900;font-size:18px;letter-spacing:.2px}
+    .sub{color:var(--muted);font-size:12px}
+    .grid{display:grid;grid-template-columns:1fr;gap:10px}
+    @media (min-width:720px){.grid{grid-template-columns:1fr 1fr}}
+    .card{
+      background:linear-gradient(180deg,var(--card),var(--card2));
+      border:1px solid var(--line); border-radius:var(--radius);
+      padding:12px; box-shadow:0 10px 30px rgba(0,0,0,.25);
+    }
+    .card h2{margin:0 0 6px;font-size:15px}
+    .pill{
+      display:inline-flex;align-items:center;gap:6px;
+      padding:3px 10px;border-radius:999px;background:#202022;border:1px solid #333;
+      font-size:12px;color:var(--muted);
+    }
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .kv{font-size:13px;color:var(--muted);line-height:1.5}
+    .bar{height:10px;background:#2a2a2c;border-radius:999px;overflow:hidden;margin-top:8px}
+    .bar > div{height:10px;width:50%;background:var(--good)}
+    .cmds{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    @media (min-width:720px){.cmds{grid-template-columns:repeat(5,1fr)}}
+    button{
+      border:1px solid #3a3a3d; background:var(--btn); color:var(--text);
+      padding:14px 12px; border-radius:14px; font-size:16px; font-weight:900;
+      cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+    }
+    button:active{transform:translateY(1px);background:var(--btn2)}
+    button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+    .mini{font-size:12px;color:var(--muted)}
+    .log{
+      white-space:pre-wrap;line-height:1.55;font-size:14px;
+      min-height:180px;max-height:38vh;overflow:auto;padding:10px;
+      border-radius:14px;border:1px solid var(--line);background:#121213;
+    }
+    .footer{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:10px}
+    input{
+      width:190px;padding:10px 12px;border-radius:14px;border:1px solid #3a3a3d;
+      background:#101011;color:var(--text);font-size:14px;
+    }
+    .btnsmall{padding:10px 12px;font-size:14px;font-weight:900}
+
+    /* Spell Modal */
+    .modalBack{
+      position:fixed;inset:0;background:rgba(0,0,0,.55);
+      display:none;align-items:flex-end;justify-content:center;
+      padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom));
+    }
+    .modal{
+      width:min(760px,100%);
+      background:linear-gradient(180deg,var(--card),var(--card2));
+      border:1px solid var(--line); border-radius:18px;
+      padding:12px; box-shadow:0 20px 60px rgba(0,0,0,.4);
+    }
+    .modalHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+    .modalTitle{font-weight:900}
+    .spellGrid{display:grid;grid-template-columns:1fr;gap:10px}
+    @media (min-width:520px){.spellGrid{grid-template-columns:1fr 1fr 1fr}}
+    .spellBtn{
+      text-align:left; line-height:1.25;
+      display:flex; flex-direction:column; gap:6px;
+    }
+    .spellName{font-size:16px;font-weight:900}
+    .spellMeta{font-size:12px;color:var(--muted)}
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <div class="title">ミニDQ風：コマンドRPG</div>
+        <div class="sub">敵追加＋呪文＋SE＋職業（名前の数字合計）＋とくぎ</div>
+      </div>
+      <div class="row">
+        <span class="pill">討伐 <b id="kills">0</b></span>
+        <span class="pill"><b id="gold">0</b> G</span>
+        <button class="btnsmall" id="seToggleBtn" aria-label="SE切り替え">SE: ON</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>
+          勇者
+          <span class="pill" id="lvPill">Lv 1</span>
+          <span class="pill" id="jobPill">職業: ゆうしゃ</span>
+        </h2>
+
+        <div class="kv" id="pStats"></div>
+        <div class="bar"><div id="pBar"></div></div>
+        <div class="mini" id="pHPText"></div>
+
+        <div class="footer">
+          <div class="row">
+            <input id="nameInput" placeholder="例：たろう123（数字で職業決定）" />
+            <button class="btnsmall" id="renameBtn">名前変更</button>
+          </div>
+          <div class="row">
+            <button class="btnsmall" id="saveBtn">セーブ</button>
+            <button class="btnsmall" id="loadBtn">ロード</button>
+            <button class="btnsmall" id="resetBtn">最初から</button>
+          </div>
+        </div>
+
+        <div class="mini" style="margin-top:8px;">
+          職業決定：名前に含まれる数字の合計（例：123→6）→ 合計%4で決定<br>
+          0=せんし / 1=そうりょ / 2=ゆうしゃ / 3=バトルマスター
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span id="eName">スライム</span> <span class="pill" id="ePill">出現！</span></h2>
+        <div class="kv" id="eStats"></div>
+        <div class="bar"><div id="eBar"></div></div>
+        <div class="mini" id="eHPText"></div>
+
+        <div style="margin-top:12px;">
+          <div class="cmds">
+            <button id="attackBtn">たたかう</button>
+            <button id="spellBtn">じゅもん</button>
+            <button id="skillBtn">とくぎ</button>
+            <button id="guardBtn">ぼうぎょ</button>
+            <button id="runBtn">にげる</button>
+          </div>
+          <div class="mini" style="margin-top:8px;">
+            呪文：ホイミ(MP4)/メラ(MP3)/ヒャド(MP4)<br>
+            とくぎ：職業ごとに変化（下のログに説明が出ます）
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:10px;">
+      <h2>バトルログ</h2>
+      <div class="log" id="log"></div>
+      <div class="mini" style="margin-top:8px;">
+        ※Safari共有→「ホーム画面に追加」で“アプリっぽく”起動できます
+      </div>
+    </div>
+  </div>
+
+  <!-- Spell modal -->
+  <div class="modalBack" id="modalBack" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modalHead">
+        <div class="modalTitle">じゅもんを えらんでください</div>
+        <button class="btnsmall" id="modalCloseBtn">とじる</button>
+      </div>
+      <div class="spellGrid">
+        <button class="spellBtn" id="castHoimi">
+          <div class="spellName">ホイミ</div>
+          <div class="spellMeta">MP 4　HPを回復</div>
+        </button>
+        <button class="spellBtn" id="castMera">
+          <div class="spellName">メラ</div>
+          <div class="spellMeta">MP 3　小さな炎で攻撃</div>
+        </button>
+        <button class="spellBtn" id="castHyado">
+          <div class="spellName">ヒャド</div>
+          <div class="spellMeta">MP 4　氷で攻撃</div>
+        </button>
+      </div>
+      <div class="mini" style="margin-top:10px;">
+        MPが足りない場合は失敗します（行動は消費されます）
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+  // -----------------------
+  // SE (Web Audio) - 外部ファイル不要の「ピコ音」
+  // -----------------------
+  const SE = {
+    enabled: true,
+    ctx: null,
+    ensureCtx() {
+      if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (this.ctx.state === "suspended") this.ctx.resume().catch(()=>{});
+    },
+    beep(freq=440, durMs=90, type="square", gain=0.06) {
+      if (!this.enabled) return;
+      this.ensureCtx();
+      const ctx = this.ctx;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type;
+      o.frequency.value = freq;
+      g.gain.value = 0.0001;
+      o.connect(g).connect(ctx.destination);
+
+      const t0 = ctx.currentTime;
+      const t1 = t0 + durMs/1000;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t1);
+      o.start(t0);
+      o.stop(t1 + 0.02);
+    },
+    seq(notes) {
+      if (!this.enabled) return;
+      let delay = 0;
+      for (const n of notes) {
+        setTimeout(() => this.beep(n.f, n.d, n.t, n.g), delay);
+        delay += n.d + 10;
+      }
+    },
+    attack(){ this.seq([{f:520,d:70,t:"square",g:0.05},{f:360,d:90,t:"square",g:0.05}]); },
+    skill(){ this.seq([{f:620,d:70,t:"square",g:0.05},{f:520,d:90,t:"square",g:0.05}]); },
+    spellFire(){ this.seq([{f:660,d:60,t:"sawtooth",g:0.05},{f:740,d:80,t:"sawtooth",g:0.05}]); },
+    spellIce(){ this.seq([{f:880,d:70,t:"triangle",g:0.05},{f:620,d:110,t:"triangle",g:0.05}]); },
+    spellLightning(){ this.seq([{f:990,d:60,t:"sawtooth",g:0.05},{f:740,d:60,t:"sawtooth",g:0.05},{f:1100,d:90,t:"sawtooth",g:0.06}]); },
+    heal(){ this.seq([{f:520,d:80,t:"triangle",g:0.05},{f:660,d:80,t:"triangle",g:0.05},{f:820,d:120,t:"triangle",g:0.05}]); },
+    hit(){ this.beep(220, 80, "square", 0.06); },
+    win(){ this.seq([{f:523,d:90,t:"triangle",g:0.05},{f:659,d:90,t:"triangle",g:0.05},{f:784,d:140,t:"triangle",g:0.06}]); },
+    levelup(){ this.seq([{f:392,d:90,t:"triangle",g:0.05},{f:523,d:90,t:"triangle",g:0.05},{f:659,d:90,t:"triangle",g:0.06},{f:784,d:160,t:"triangle",g:0.06}]); },
+    error(){ this.seq([{f:220,d:90,t:"square",g:0.05},{f:180,d:120,t:"square",g:0.05}]); },
+  };
+
+  // -----------------------
+  // Save
+  // -----------------------
+  const KEY = "mini_dq_save_v3";
+
+  // -----------------------
+  // Job system
+  // -----------------------
+  const JOBS = [
+    { id:"senshi",  name:"せんし",         skillName:"はやぶさぎり", desc:"2回ダメージ", mp:0 },
+    { id:"souryo",  name:"そうりょ",       skillName:"リホイミ",     desc:"5ターンHP2割回復", mp:6 },
+    { id:"yuusha",  name:"ゆうしゃ",       skillName:"デイン",       desc:"魔法大ダメージ", mp:8 },
+    { id:"bmaster", name:"バトルマスター", skillName:"ばくれつけん", desc:"3回こうげき", mp:0 },
+  ];
+
+  function digitSumFromName(name) {
+    const digits = (name.match(/\d/g) || []).map(d => Number(d));
+    return digits.reduce((a,b)=>a+b, 0);
+  }
+
+  function resolveJob(name) {
+    const sum = digitSumFromName(name);
+    const idx = ((sum % 4) + 4) % 4;
+    return { job: JOBS[idx], sum };
+  }
+
+  // -----------------------
+  // State
+  // -----------------------
+  const state = {
+    locked: false,
+    player: {
+      name: "ゆうしゃ",
+      lv: 1,
+      maxHp: 30,
+      hp: 30,
+      maxMp: 10,
+      mp: 10,
+      atk: 8,
+      def: 4,
+      guarding: false,
+      exp: 0,
+      nextExp: 15,
+      kills: 0,
+      gold: 0,
+
+      // 状態異常/効果
+      regenTurns: 0,     // リホイミ残りターン
+    },
+    enemy: null,
+    job: JOBS[2], // default ゆうしゃ
+    jobDigitSum: 0,
+  };
+
+  // -----------------------
+  // UI helpers
+  // -----------------------
+  function log(msg) {
+    const el = $("log");
+    el.textContent += msg + "\n";
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function setBar(el, cur, max) {
+    const pct = Math.max(0, Math.min(100, (cur / max) * 100));
+    el.style.width = pct + "%";
+    el.style.background = pct > 50 ? "var(--good)" : (pct > 20 ? "var(--warn)" : "var(--bad)");
+  }
+
+  function updateUI() {
+    const p = state.player, e = state.enemy;
+    $("lvPill").textContent = `Lv ${p.lv}`;
+    $("jobPill").textContent = `職業: ${state.job.name}`;
+
+    const regenTxt = p.regenTurns > 0 ? ` / リホイミ:${p.regenTurns}T` : "";
+    $("pStats").textContent =
+      `${p.name}  HP:${p.hp}/${p.maxHp}  MP:${p.mp}/${p.maxMp}  攻:${p.atk}  守:${p.def}` +
+      `  EXP:${p.exp}/${p.nextExp}${regenTxt}`;
+
+    setBar($("pBar"), p.hp, p.maxHp);
+    $("pHPText").textContent = `${p.hp} / ${p.maxHp}`;
+
+    $("kills").textContent = p.kills;
+    $("gold").textContent = p.gold;
+
+    $("eName").textContent = e.name;
+    $("eStats").textContent = `Lv ${e.lv}  攻:${e.atk}  守:${e.def}  EXP:${e.exp}`;
+    setBar($("eBar"), e.hp, e.maxHp);
+    $("eHPText").textContent = `${e.hp} / ${e.maxHp}`;
+
+    const canAct = !state.locked && p.hp > 0 && e.hp > 0;
+    $("attackBtn").disabled = !canAct;
+    $("spellBtn").disabled  = !canAct;
+    $("skillBtn").disabled  = !canAct;
+    $("guardBtn").disabled  = !canAct;
+    $("runBtn").disabled    = !canAct;
+
+    $("seToggleBtn").textContent = `SE: ${SE.enabled ? "ON" : "OFF"}`;
+  }
+
+  function calcDamage(atk, def) {
+    const raw = atk - Math.floor(def / 2);
+    return Math.max(1, raw + randInt(-1, 2));
+  }
+
+  // -----------------------
+  // Enemy DB + encounter
+  // -----------------------
+  function makeEnemy(kind, tier) {
+    if (kind === "slime") {
+      const hp = 12 + tier * 3;
+      return { name:"スライム", lv:1+tier, maxHp:hp, hp:hp, atk:4+tier, def:1+Math.floor(tier/2), exp:6+tier*2, gold:3+tier };
+    }
+    if (kind === "dracky") {
+      const hp = 10 + tier * 3;
+      return { name:"ドラキー", lv:1+tier, maxHp:hp, hp:hp, atk:5+tier, def:1+Math.floor(tier/2), exp:7+tier*2, gold:4+tier };
+    }
+    const hp = 14 + tier * 4;
+    return { name:"ゴースト", lv:1+tier, maxHp:hp, hp:hp, atk:6+tier, def:2+Math.floor(tier/2), exp:9+tier*3, gold:6+tier };
+  }
+
+  function chooseEncounter(tier) {
+    const wSlime  = Math.max(50, 70 - tier * 5);
+    const wDracky = Math.min(35, 20 + tier * 3);
+    const wGhost  = Math.min(25, 10 + tier * 2);
+    const total = wSlime + wDracky + wGhost;
+    let r = randInt(1, total);
+    if ((r -= wSlime) <= 0) return "slime";
+    if ((r -= wDracky) <= 0) return "dracky";
+    return "ghost";
+  }
+
+  function spawnEnemy() {
+    const tier = Math.floor(state.player.kills / 5);
+    const kind = chooseEncounter(tier);
+    state.enemy = makeEnemy(kind, tier);
+    log(`\n${state.enemy.name}が あらわれた！`);
+    updateUI();
+  }
+
+  const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+  // -----------------------
+  // Status effects
+  // -----------------------
+  function applyRegenEndOfRound() {
+    const p = state.player;
+    if (p.regenTurns > 0 && p.hp > 0) {
+      const heal = Math.ceil(p.maxHp * 0.2); // 2割
+      const before = p.hp;
+      p.hp = Math.min(p.maxHp, p.hp + heal);
+      const actual = p.hp - before;
+      log(`${p.name}は リホイミのこうかで HPが ${actual} かいふくした！`);
+      SE.heal();
+      p.regenTurns -= 1;
+      if (p.regenTurns <= 0) {
+        p.regenTurns = 0;
+        log(`${p.name}の リホイミのこうかが きえた。`);
+      }
+    }
+  }
+
+  // -----------------------
+  // Turn system
+  // -----------------------
+  async function doTurn(playerAct) {
+    if (state.locked) return;
+    const p = state.player, e = state.enemy;
+    if (p.hp <= 0 || e.hp <= 0) return;
+
+    state.locked = true;
+    updateUI();
+
+    // そのターンの防御
+    p.guarding = false;
+
+    await playerAct();
+
+    if (e.hp <= 0) {
+      winEnemy();
+      state.locked = false;
+      updateUI();
+      return;
+    }
+
+    await sleep(260);
+    enemyAct();
+
+    // ラウンド終了時効果（敵の後に回復＝“そのターンの最後”っぽい）
+    applyRegenEndOfRound();
+
+    if (p.hp <= 0) {
+      p.hp = 0;
+      log(`\n${p.name}は たおれた…`);
+      log(`（「最初から」で再挑戦！）`);
+      SE.error();
+    }
+
+    state.locked = false;
+    updateUI();
+  }
+
+  function enemyAct() {
+    const p = state.player, e = state.enemy;
+    let dmg = calcDamage(e.atk, p.def);
+    if (p.guarding) dmg = Math.max(1, Math.floor(dmg * 0.5));
+    p.hp = Math.max(0, p.hp - dmg);
+
+    if (p.guarding) {
+      log(`${e.name}の こうげき！ ${p.name}は みをまもっている！ ${dmg} のダメージ！`);
+    } else {
+      log(`${e.name}の こうげき！ ${p.name}に ${dmg} のダメージ！`);
+    }
+    SE.hit();
+  }
+
+  function winEnemy() {
+    const p = state.player, e = state.enemy;
+    e.hp = 0;
+
+    p.kills += 1;
+    p.gold += e.gold;
+    p.exp += e.exp;
+
+    log(`\n${e.name}を たおした！`);
+    log(`${e.exp} のけいけんち と ${e.gold}G を てにいれた！`);
+    SE.win();
+
+    while (p.exp >= p.nextExp) {
+      p.exp -= p.nextExp;
+      p.lv += 1;
+      p.nextExp = Math.floor(p.nextExp * 1.25 + 5);
+
+      p.maxHp += randInt(3, 6);
+      p.atk   += randInt(1, 2);
+      p.def   += randInt(1, 2);
+      p.maxMp += randInt(1, 2);
+
+      p.hp = p.maxHp;
+      p.mp = p.maxMp;
+
+      log(`\n${p.name}は レベルが あがった！ Lv ${p.lv}`);
+      log(`HPが ${p.maxHp} に、MPが ${p.maxMp} になった！`);
+      SE.levelup();
+    }
+
+    spawnEnemy();
+  }
+
+  // -----------------------
+  // Commands
+  // -----------------------
+  async function attack() {
+    await doTurn(async () => {
+      const p = state.player, e = state.enemy;
+      const dmg = calcDamage(p.atk, e.def);
+      e.hp = Math.max(0, e.hp - dmg);
+      log(`${p.name}の こうげき！ ${e.name}に ${dmg} のダメージ！`);
+      SE.attack();
+      await sleep(140);
+      updateUI();
+    });
+  }
+
+  // ---- Spells
+  async function castHoimi() {
+    await doTurn(async () => {
+      const p = state.player;
+      const cost = 4;
+      if (p.mp < cost) {
+        log(`${p.name}は ホイミを となえようとした！ しかし MPがたりない！`);
+        SE.error();
+        await sleep(140);
+        return;
+      }
+      p.mp -= cost;
+
+      const heal = randInt(10, 16) + Math.floor(p.lv / 2);
+      const before = p.hp;
+      p.hp = Math.min(p.maxHp, p.hp + heal);
+      const actual = p.hp - before;
+
+      log(`${p.name}は ホイミをとなえた！ HPが ${actual} かいふくした！`);
+      SE.heal();
+      await sleep(140);
+      updateUI();
+    });
+  }
+
+  async function castMera() {
+    await doTurn(async () => {
+      const p = state.player, e = state.enemy;
+      const cost = 3;
+      if (p.mp < cost) {
+        log(`${p.name}は メラを となえようとした！ しかし MPがたりない！`);
+        SE.error();
+        await sleep(140);
+        return;
+      }
+      p.mp -= cost;
+
+      const dmg = randInt(7, 12) + Math.floor(p.lv / 2);
+      e.hp = Math.max(0, e.hp - dmg);
+      log(`${p.name}は メラをとなえた！ ${e.name}に ${dmg} のダメージ！`);
+      SE.spellFire();
+      await sleep(140);
+      updateUI();
+    });
+  }
+
+  async function castHyado() {
+    await doTurn(async () => {
+      const p = state.player, e = state.enemy;
+      const cost = 4;
+      if (p.mp < cost) {
+        log(`${p.name}は ヒャドを となえようとした！ しかし MPがたりない！`);
+        SE.error();
+        await sleep(140);
+        return;
+      }
+      p.mp -= cost;
+
+      const dmg = randInt(9, 14) + Math.floor(p.lv / 3);
+      e.hp = Math.max(0, e.hp - dmg);
+      log(`${p.name}は ヒャドをとなえた！ ${e.name}に ${dmg} のダメージ！`);
+      SE.spellIce();
+      await sleep(140);
+      updateUI();
+    });
+  }
+
+  // ---- Guard / Run
+  async function guard() {
+    await doTurn(async () => {
+      state.player.guarding = true;
+      log(`${state.player.name}は みをまもっている…`);
+      await sleep(120);
+      updateUI();
+    });
+  }
+
+  async function run() {
+    await doTurn(async () => {
+      const p = state.player;
+      const chance = 0.45 + (p.lv * 0.03);
+      if (Math.random() < chance) {
+        log(`${p.name}は うまく にげきれた！`);
+        await sleep(120);
+        spawnEnemy();
+      } else {
+        log(`${p.name}は にげだした！ しかし まわりこまれてしまった！`);
+        SE.error();
+        await sleep(140);
+      }
+      updateUI();
+    });
+  }
+
+  // -----------------------
+  // Job skill (Special action)
+  // -----------------------
+  function jobSkillLabel() {
+    return `${state.job.skillName}（${state.job.desc}${state.job.mp ? ` / MP${state.job.mp}` : ""}）`;
+  }
+
+  async function useSkill() {
+    const job = state.job;
+    if (job.id === "senshi") return hayabusaGiri();
+    if (job.id === "souryo") return rihoimi();
+    if (job.id === "yuusha") return dein();
+    return bakuretsuken();
+  }
+
+  async function hayabusaGiri() {
+    await doTurn(async () => {
+      const p = state.player, e = state.enemy;
+      log(`${p.name}は ${state.job.skillName} を はなった！`);
+      SE.skill();
+
+      const hit1 = calcDamage(p.atk, e.def);
+      e.hp = Math.max(0, e.hp - hit1);
+      log(`${e.name}に ${hit1} のダメージ！`);
+      await sleep(120);
+
+      if (e.hp > 0) {
+        const hit2 = calcDamage(p.atk, e.def);
+        e.hp = Math.max(0, e.hp - hit2);
+        log(`${e.name}に ${hit2} のダメージ！`);
+        await sleep(120);
+      }
+      updateUI();
+    });
+  }
+
+  async function bakuretsuken() {
+    await doTurn(async () => {
+      const p = state.player, e = state.enemy;
+      log(`${p.name}は ${state.job.skillName} を くりだした！`);
+      SE.skill();
+
+      for (let i=1; i<=3; i++) {
+        const hit = calcDamage(p.atk, e.def);
+        e.hp = Math.max(0, e.hp - hit);
+        log(`${i}だんめ！ ${e.name}に ${hit} のダメージ！`);
+        await sleep(110);
+        if (e.hp <= 0) break;
+      }
+      updateUI();
+    });
+  }
+
+  async function rihoimi() {
+    await doTurn(async () => {
+      const p = state.player;
+      const cost = state.job.mp; // 6
+      if (p.mp < cost) {
+        log(`${p.name}は ${state.job.skillName} を となえようとした！ しかし MPがたりない！`);
+        SE.error();
+        await sleep(140);
+        return;
+      }
+      p.mp -= cost;
+      p.regenTurns = 5;
+      log(`${p.name}は ${state.job.skillName} をとなえた！ 5ターンのあいだ HPが かいふくする！`);
+      SE.heal();
+      await sleep(140);
+      updateUI();
+    });
+  }
+
+  async function dein() {
+    await doTurn(async () => {
+      const p = state.player, e = state.enemy;
+      const cost = state.job.mp; // 8
+      if (p.mp < cost) {
+        log(`${p.name}は ${state.job.skillName} を となえようとした！ しかし MPがたりない！`);
+        SE.error();
+        await sleep(140);
+        return;
+      }
+      p.mp -= cost;
+
+      const dmg = randInt(18, 26) + Math.floor(p.lv * 0.8);
+      e.hp = Math.max(0, e.hp - dmg);
+      log(`${p.name}は ${state.job.skillName} をとなえた！ ${e.name}に ${dmg} のダメージ！`);
+      SE.spellLightning();
+      await sleep(150);
+      updateUI();
+    });
+  }
+
+  // -----------------------
+  // Job update by name
+  // -----------------------
+  function updateJobFromName() {
+    const r = resolveJob(state.player.name);
+    state.job = r.job;
+    state.jobDigitSum = r.sum;
+
+    log(`\n${state.player.name}の 名前の数字合計は ${r.sum}。`);
+    log(`職業は「${state.job.name}」になった！ とくぎ：${jobSkillLabel()}`);
+    updateUI();
+  }
+
+  // -----------------------
+  // Modal (Spell select)
+  // -----------------------
+  function openModal() { $("modalBack").style.display = "flex"; }
+  function closeModal() { $("modalBack").style.display = "none"; }
+
+  // -----------------------
+  // Save / Load / Reset
+  // -----------------------
+  function save() {
+    const data = {
+      player: state.player,
+      enemy: state.enemy,
+      seEnabled: SE.enabled
+    };
+    localStorage.setItem(KEY, JSON.stringify(data));
+    log("\nセーブしました。");
+  }
+
+  function load() {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) { log("\nセーブデータがありません。"); return; }
+    try {
+      const data = JSON.parse(raw);
+      if (data?.player && data?.enemy) {
+        state.player = { ...state.player, ...data.player };
+        state.enemy  = { ...state.enemy,  ...data.enemy };
+        if (typeof data.seEnabled === "boolean") SE.enabled = data.seEnabled;
+
+        log("\nロードしました。");
+        updateJobFromName(); // 名前から職業を復元
+        updateUI();
+      } else {
+        log("\nセーブデータが壊れているか、形式が違います。");
+      }
+    } catch {
+      log("\nロードに失敗しました。");
+    }
+  }
+
+  function reset() {
+    localStorage.removeItem(KEY);
+    state.locked = false;
+    state.player = {
+      name: "ゆうしゃ",
+      lv: 1,
+      maxHp: 30,
+      hp: 30,
+      maxMp: 10,
+      mp: 10,
+      atk: 8,
+      def: 4,
+      guarding: false,
+      exp: 0,
+      nextExp: 15,
+      kills: 0,
+      gold: 0,
+      regenTurns: 0,
+    };
+    $("log").textContent = "";
+    log("コマンド？");
+    spawnEnemy();
+    updateJobFromName();
+    updateUI();
+  }
+
+  // -----------------------
+  // Wire up
+  // -----------------------
+  $("attackBtn").addEventListener("click", () => { SE.ensureCtx(); attack(); });
+  $("guardBtn").addEventListener("click", () => { SE.ensureCtx(); guard(); });
+  $("runBtn").addEventListener("click", () => { SE.ensureCtx(); run(); });
+
+  $("spellBtn").addEventListener("click", () => { SE.ensureCtx(); openModal(); });
+  $("skillBtn").addEventListener("click", () => { SE.ensureCtx(); useSkill(); });
+
+  $("modalCloseBtn").addEventListener("click", closeModal);
+  $("modalBack").addEventListener("click", (e) => { if (e.target === $("modalBack")) closeModal(); });
+
+  $("castHoimi").addEventListener("click", async () => { closeModal(); SE.ensureCtx(); await castHoimi(); });
+  $("castMera").addEventListener("click", async () => { closeModal(); SE.ensureCtx(); await castMera(); });
+  $("castHyado").addEventListener("click", async () => { closeModal(); SE.ensureCtx(); await castHyado(); });
+
+  $("saveBtn").addEventListener("click", save);
+  $("loadBtn").addEventListener("click", load);
+  $("resetBtn").addEventListener("click", reset);
+
+  $("renameBtn").addEventListener("click", () => {
+    const v = $("nameInput").value.trim();
+    if (!v) return;
+    state.player.name = v.slice(0, 16);
+    log(`\n${state.player.name}は なのりを あげた！`);
+    updateJobFromName();
+  });
+
+  $("seToggleBtn").addEventListener("click", () => {
+    SE.enabled = !SE.enabled;
+    log(`\nSEを ${SE.enabled ? "ON" : "OFF"} にしました。`);
+    updateUI();
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const data = JSON.parse(raw);
+        data.seEnabled = SE.enabled;
+        localStorage.setItem(KEY, JSON.stringify(data));
+      }
+    } catch {}
+  });
+
+  // init
+  log("（敵：スライム/ドラキー/ゴースト　呪文：ホイミ/メラ/ヒャド）");
+  spawnEnemy();
+  updateJobFromName();
+  updateUI();
+})();
+</script>
+</body>
+</html>
